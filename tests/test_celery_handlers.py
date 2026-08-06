@@ -183,6 +183,51 @@ def test_connect_wires_signals_and_dispatch_reaches_the_client():
     ]
 
 
+class RaisingClient:
+    """A client whose capture() blows up, to exercise each handler's own
+    fail-silent except block (not just the `_client is None` short-circuit,
+    which never reaches the except at all)."""
+
+    def capture(self, event):
+        raise RuntimeError("capture boom")
+
+
+def test_prerun_handler_swallows_capture_errors():
+    integration._client = RaisingClient()
+    integration._on_task_prerun(task_id="abc", task=make_task())  # must not raise
+
+
+def test_postrun_handler_swallows_capture_errors():
+    integration._client = RaisingClient()
+    integration._on_task_postrun(task_id="abc", task=make_task(), state="SUCCESS")
+
+
+def test_failure_handler_swallows_capture_errors():
+    integration._client = RaisingClient()
+    integration._on_task_failure(
+        task_id="abc", exception=ValueError("boom"), sender=make_task()
+    )
+
+
+def test_retry_handler_swallows_capture_errors():
+    integration._client = RaisingClient()
+    integration._on_task_retry(request=None, reason=None, sender=make_task())
+
+
+def test_worker_event_swallows_capture_errors():
+    integration._client = RaisingClient()
+    integration._on_worker_ready(sender=SimpleNamespace(hostname="worker-1"))
+
+
+def test_worker_process_init_swallows_transport_start_errors():
+    class RaisingTransport:
+        def start(self):
+            raise RuntimeError("start boom")
+
+    integration._client = SimpleNamespace(transport=RaisingTransport())
+    integration._on_worker_process_init()  # must not raise
+
+
 def test_connect_noop_when_celery_not_installed(monkeypatch):
     monkeypatch.setitem(sys.modules, "celery", None)
     before = integration._client
