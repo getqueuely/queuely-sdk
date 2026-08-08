@@ -21,7 +21,7 @@ dependencies = []
 
 [project.optional-dependencies]
 celery = ["celery>=5.0"]
-dev = ["pytest>=7.0"]
+dev = ["pytest>=7.0", "celery>=5.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/queuely"]
